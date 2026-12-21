@@ -127,6 +127,8 @@ Seule tendance robuste : stops plus larges (5 ATR) → Sharpe test 0,51-0,55, pe
 - [x] Tâche « Swing paper trading » planifiée (22h45 chaque soir), test réussi : résumé reçu sur Telegram (27/11)
 - [ ] Premier signal réel : lundi 30/11/2026 au soir (PC allumé à 22h45)
 - [x] Bot Railway (@Amineuserinfobot) réparé : yfinance 1.8.0 + ticker SHELL.AS, PR #1 fusionnée dans main le 27/11, /check et /help OK
+- [x] Analyse IA du bot réparée (21/12) : Groq a retiré llama-3.3-70b-versatile → modèle `openai/gpt-oss-120b`
+      (réglable via la variable Railway `GROQ_MODEL`), nouvelle clé Groq ; PR #2 fusionnée, /scan OK
 - [ ] Fin du paper trading prévue 1er décembre 2026 + 3 mois → début mars 2027 : bilan avant argent réel
 
 ## Commandes (sur le PC, dans le dossier du dépôt)
