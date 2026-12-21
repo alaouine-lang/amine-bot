@@ -18,6 +18,12 @@ import pandas as pd
 from .. import universe as U
 from ..portfolio import momentum_score
 from .committee import run_committee
+from .fred import load_all as fred_load
+from .fred import summary_text as fred_summary
+from .kalshi import big_moves
+from .kalshi import load_history as load_kalshi_history
+from .kalshi import snapshot as kalshi_snapshot
+from .kalshi import summary_text as kalshi_summary
 from .llm import LLM, AIError, BudgetExceeded, ai_dir, monthly_budget, spent_this_month
 from .macro import run_macro
 from .news import run_news
@@ -85,8 +91,8 @@ def _safe(label: str, fn, errors: list[str]):
 
 
 def run_ai(close: pd.DataFrame, day: pd.Timestamp, positions: dict, targets: dict | None,
-           signal: bool, llm: LLM | None = None, fetch=None) -> str:
-    """fetch : fonction de récupération des titres (remplaçable dans les tests)."""
+           signal: bool, llm: LLM | None = None, fetch=None, kalshi_fetch=None, fred_fetch=None) -> str:
+    """fetch, kalshi_fetch, fred_fetch : sources de données (remplaçables dans les tests)."""
     ok, why = enabled()
     if not ok:
         return ""
@@ -112,13 +118,25 @@ def run_ai(close: pd.DataFrame, day: pd.Timestamp, positions: dict, targets: dic
             lines.append(f"🚩 {r['ticker']} ({tag}) : {e(str(r.get('raison_risque') or r.get('resume')))}")
 
     alerts = current_alerts()
+
+    # Probabilités Kalshi : instantané quotidien (gratuit), changements brusques = signal faible
+    k_markets, k_err = kalshi_snapshot(fetch=kalshi_fetch) if kalshi_fetch else kalshi_snapshot()
+    k_moves = big_moves(load_kalshi_history())
+    if k_moves:
+        lines.append("\n<b>Anticipations en mouvement</b> (Kalshi)")
+        lines += [f"🔀 {e(mv['libelle'])} : {mv['avant']:.0%} → {mv['maintenant']:.0%}" for mv in k_moves[:5]]
+    if k_err and not k_markets:
+        errors.append("⚠️ Kalshi : données indisponibles ce soir")
+
     if alerts:
         lines.append("\n<b>Signaux faibles</b> (thèmes en accélération)")
         lines += [f"📈 {a['theme']} : {a['mentions']} mentions (habituellement {a['moyenne']})" for a in alerts[:5]]
 
     macro_exists = (ai_dir() / "macro.csv").exists()
     if day.weekday() == 4 or not macro_exists:
-        m = _safe("Macro", lambda: run_macro(llm, close, alerts, **fetch_kw), errors)
+        fred_data, fred_err = fred_load(fred_fetch) if fred_fetch else fred_load()
+        m = _safe("Macro", lambda: run_macro(llm, close, alerts, kalshi_text=kalshi_summary(k_markets, k_moves),
+                                             fred_text=fred_summary(fred_data, fred_err), **fetch_kw), errors)
         if m:
             lines.append(f"\n<b>Macro</b> : régime « {m['regime']} » (confiance {m['confiance']})\n{e(m['resume'])}")
             if m["risques"]:

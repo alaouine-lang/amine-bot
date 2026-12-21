@@ -32,7 +32,7 @@ MACRO_SCHEMA = strict_object({
 SYSTEM = (
     "Tu es stratégiste macroéconomique pour un investisseur particulier en swing trading (positions de quelques "
     "jours à quelques semaines) sur les actions américaines, les ETF et les matières premières. Appuie-toi "
-    "uniquement sur les chiffres et les titres fournis ; tes connaissances générales peuvent servir à interpréter, "
+    "uniquement sur les chiffres, les probabilités et les titres fournis ; tes connaissances générales peuvent servir à interpréter, "
     "mais n'affirme aucun fait récent absent des données. Distingue clairement les faits des interprétations. "
     "Si les données sont contradictoires, choisis 'incertain'. Réponds en français."
 )
@@ -56,7 +56,8 @@ def market_table(close: pd.DataFrame) -> str:
     return "\n".join(rows)
 
 
-def run_macro(llm: LLM, close: pd.DataFrame, theme_alerts: list[dict], fetch=fetch_headlines) -> dict:
+def run_macro(llm: LLM, close: pd.DataFrame, theme_alerts: list[dict], fetch=fetch_headlines,
+              kalshi_text: str = "(non disponible)", fred_text: str = "(non disponible)") -> dict:
     heads: list[Headline] = []
     for q in MACRO_QUERIES:
         try:
@@ -67,6 +68,9 @@ def run_macro(llm: LLM, close: pd.DataFrame, theme_alerts: list[dict], fetch=fet
     themes = "\n".join(f"- {a['theme']} : {a['mentions']} mentions (habituellement {a['moyenne']})" for a in theme_alerts) or "(aucun)"
     prompt = (
         f"Date : {close.index[-1].date()}\n\nCHIFFRES DE MARCHÉ (calculés) :\n{market_table(close)}\n\n"
+        f"INDICATEURS OFFICIELS (FRED, calculés) :\n{fred_text}\n\n"
+        f"ANTICIPATIONS DU MARCHÉ (probabilités Kalshi ; marchés parfois peu liquides, la somme des issues "
+        f"peut dépasser 100 %) :\n{kalshi_text}\n\n"
         f"THÈMES EN ACCÉLÉRATION dans la presse sur nos actions :\n{themes}\n\nTITRES MACRO DE LA SEMAINE :\n{news}"
     )
     res = llm.call_json("macro", MODEL_MACRO, SYSTEM, prompt, MACRO_SCHEMA, effort="medium", max_tokens=16000, est_cost=0.3)
