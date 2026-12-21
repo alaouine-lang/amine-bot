@@ -106,3 +106,53 @@ def test_missing_user_agent_is_explicit(monkeypatch):
     monkeypatch.delenv("SEC_USER_AGENT", raising=False)
     with pytest.raises(RuntimeError, match="SEC_USER_AGENT"):
         lynch.sec_user_agent()
+
+
+# ---------- Portefeuille fictif Lynch ----------
+
+def _market(n=120, start="2026-09-01"):
+    idx = pd.bdate_range(start, periods=n)
+    def df(drift):
+        c = 100 * np.cumprod(np.full(n, 1 + drift))
+        return pd.DataFrame({"Open": c, "High": c, "Low": c, "Close": c, "Volume": 1e6}, index=idx)
+    return idx, {"SPY": df(0.0005), "AAPL": df(0.001), "MSFT": df(0.002), "TLT": df(0.0), "IEF": df(0.0), "GLD": df(0.0)}
+
+
+def test_lynch_paper_initial_selection_then_quarterly(tmp_path, monkeypatch):
+    from swing import lynch_live
+
+    monkeypatch.setenv("SWING_DATA_DIR", str(tmp_path))
+    idx, data = _market()
+    calls = []
+
+    def fake_selector(day, d):
+        calls.append(day)
+        return {"AAPL": 0.1, "MSFT": 0.1}, pd.DataFrame([{"ticker": "AAPL", "retenu": True}])
+
+    def upto(i):
+        return {t: df.iloc[: i + 1] for t, df in data.items()}
+
+    first = 10  # pas une fin de trimestre
+    rep, st = lynch_live.run_lynch_daily(upto(first), capital=50_000, selector=fake_selector)
+    assert rep.signal and st.pending and st.book == "paper_lynch"           # sélection initiale immédiate
+    rep2, st2 = lynch_live.run_lynch_daily(upto(first + 1), capital=50_000, selector=fake_selector)
+    assert rep2.fills and set(st2.positions) == {"AAPL", "MSFT"} and not rep2.signal
+    qe = [i for i, d in enumerate(idx) if lynch_live.is_quarter_end(d) and i > first][0]
+    rep3, _ = lynch_live.run_lynch_daily(upto(qe), capital=50_000, selector=fake_selector)
+    assert rep3.signal and len(calls) == 2                                   # nouvelle sélection en fin de trimestre
+    assert (tmp_path / "paper_lynch" / "equity.csv").exists()
+    assert not (tmp_path / "paper" / "state.json").exists()                 # le portefeuille principal n'est pas touché
+
+
+def test_lynch_paper_survives_selector_error(tmp_path, monkeypatch):
+    from swing import lynch_live
+
+    monkeypatch.setenv("SWING_DATA_DIR", str(tmp_path))
+    _, data = _market(30)
+
+    def broken(day, d):
+        raise RuntimeError("SEC indisponible")
+
+    rep, st = lynch_live.run_lynch_daily(data, capital=50_000, selector=broken)
+    assert rep.error and not rep.signal and st.pending is None
+    assert "Sélection impossible" in rep.message(st)

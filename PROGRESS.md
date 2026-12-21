@@ -79,7 +79,10 @@ Les agents n'influencent PAS les ordres : leurs avis sont journalisés dans `dat
       Lynch seule : test 6,3 %/an, Sharpe 0,54 (SPY 13,7 %, 0,84) → critères NON remplis.
       40/30/30 avec Lynch : test 11,4 %, Sharpe 0,96, perte max -18,9 % (actuelle : 13,6 %, 0,92, -19,4 %).
       → pas d'intégration ; observation seulement.
-- [ ] Puis : portefeuille fictif Lynch dans `python -m swing live`
+- [x] Portefeuille fictif Lynch (`swing/lynch_live.py`), suivi chaque soir par `python -m swing live`
+      si `SEC_USER_AGENT` est dans `.env` : sélection initiale immédiate, puis trimestrielle ;
+      dossier séparé `data/paper_lynch/` ; une erreur Lynch ne bloque jamais le rapport principal.
+- [ ] Sur le PC : `git pull` → la poche démarre au prochain lancement du soir
 ### Phase 3 : paper trading + journal de performance — à faire
 ### Phase 4 : passage en réel (si les mesures sont bonnes) — à faire
 

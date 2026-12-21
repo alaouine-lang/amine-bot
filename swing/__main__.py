@@ -151,6 +151,18 @@ def cmd_live(args) -> None:
     data = _load(args)
     report, state = run_daily(data, capital=args.capital, force_signal=args.force_signal)
     text = report.message(state)
+
+    # Portefeuille fictif Peter Lynch (observation) : seulement si l'identité SEC est configurée
+    import os
+
+    if os.environ.get("SEC_USER_AGENT") and not args.no_lynch:
+        try:
+            from .lynch_live import run_lynch_daily
+
+            l_report, l_state = run_lynch_daily(data, capital=args.capital)
+            text += "\n" + l_report.message(l_state)
+        except Exception as exc:  # la poche Lynch ne doit jamais bloquer le rapport principal
+            text += f"\n\n⚠️ Poche Lynch : {type(exc).__name__}"
     # Telegram d'abord : un problème d'affichage local ne doit jamais empêcher l'envoi
     status = None
     if not args.no_telegram:
@@ -358,6 +370,7 @@ def main(argv=None) -> None:
     p.add_argument("--force-signal", action="store_true", help="Calculer les cibles même hors fin de mois")
     p.add_argument("--no-telegram", action="store_true")
     p.add_argument("--no-ai", action="store_true", help="Ne pas lancer les agents IA ce soir")
+    p.add_argument("--no-lynch", action="store_true", help="Ne pas suivre la poche Peter Lynch ce soir")
     p.set_defaults(func=cmd_live)
 
     p = sub.add_parser("ai-test", help="Vérifier la clé API Claude et les modèles (coût < 0,01 $)")

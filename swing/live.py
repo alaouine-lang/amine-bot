@@ -48,8 +48,9 @@ def rotation_config() -> RotationConfig:
     return RotationConfig(name="rotation", risk_assets=STOCKS, top_k=5, max_per_group=1, target_vol=0.18)
 
 
-def paper_dir() -> Path:
-    p = data_dir() / "paper"
+def paper_dir(book: str = "paper") -> Path:
+    """Dossier d'un portefeuille fictif (« paper » = stratégie principale, « paper_lynch » = poche Lynch)."""
+    p = data_dir() / book
     p.mkdir(parents=True, exist_ok=True)
     return p
 
@@ -63,16 +64,19 @@ class PaperState:
     pending: dict | None = None            # {"signal_date": str, "weights": {ticker: poids}}
     last_signal_date: str | None = None
     spy_start: float | None = None
+    book: str = "paper"
 
     @classmethod
-    def load(cls, capital: float) -> "PaperState":
-        path = paper_dir() / "state.json"
+    def load(cls, capital: float, book: str = "paper") -> "PaperState":
+        path = paper_dir(book) / "state.json"
         if path.exists():
-            return cls(**json.loads(path.read_text(encoding="utf-8")))
-        return cls(initial_capital=capital, cash=capital)
+            data = json.loads(path.read_text(encoding="utf-8"))
+            data["book"] = book
+            return cls(**data)
+        return cls(initial_capital=capital, cash=capital, book=book)
 
     def save(self) -> None:
-        (paper_dir() / "state.json").write_text(json.dumps(self.__dict__, indent=2, ensure_ascii=False), encoding="utf-8")
+        (paper_dir(self.book) / "state.json").write_text(json.dumps(self.__dict__, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
 def is_month_end(day: pd.Timestamp) -> bool:
@@ -129,7 +133,7 @@ def execute_pending(state: PaperState, open_: pd.DataFrame, day: pd.Timestamp) -
         trades.append({"date": day.date().isoformat(), "ticker": t, "action": "ACHAT" if delta > 0 else "VENTE",
                        "quantite": int(abs(delta)), "prix": round(fill, 4), "montant": round(abs(delta) * fill, 2)})
     state.pending = None
-    _append_csv(paper_dir() / "trades.csv", trades)
+    _append_csv(paper_dir(state.book) / "trades.csv", trades)
     return trades
 
 
