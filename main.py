@@ -12,6 +12,8 @@ CHAT_ID = os.environ.get("CHAT_ID")
 if not TELEGRAM_TOKEN or not CHAT_ID:
     raise SystemExit("Variables TELEGRAM_TOKEN et CHAT_ID manquantes : ajoutez-les dans Railway Variables.")
 GROQ_KEY = os.environ.get("GROQ_API_KEY")
+# Modèle Groq réglable sans toucher au code (variable Railway GROQ_MODEL)
+GROQ_MODEL = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
 
 PORTFOLIO = {
     "SHELL.AS": {"name": "Shell",        "parts": 645, "entry": 39.48, "stop": 37.50, "target": 47.00, "currency": "EUR"},
@@ -90,7 +92,7 @@ def analyze_with_groq(prompt):
             "Content-Type": "application/json"
         }
         body = {
-            "model": "llama-3.3-70b-versatile",
+            "model": GROQ_MODEL,
             "messages": [{"role": "user", "content": prompt}],
             "max_tokens": 600
         }
@@ -98,6 +100,8 @@ def analyze_with_groq(prompt):
         data = r.json()
         if "choices" not in data:
             error_msg = data.get("error", {}).get("message", str(data))
+            if "does not exist" in error_msg or "model" in str((data.get("error") or {}).get("code") or ""):
+                error_msg += " -> changez la variable GROQ_MODEL dans Railway (modele actuel : {})".format(GROQ_MODEL)
             return "Erreur Groq API: {}".format(error_msg)
         return data["choices"][0]["message"]["content"]
     except Exception as e:
