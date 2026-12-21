@@ -13,7 +13,7 @@ if not TELEGRAM_TOKEN or not CHAT_ID:
     raise SystemExit("Variables TELEGRAM_TOKEN et CHAT_ID manquantes : ajoutez-les dans Railway Variables.")
 GROQ_KEY = os.environ.get("GROQ_API_KEY")
 # Modèle Groq réglable sans toucher au code (variable Railway GROQ_MODEL)
-GROQ_MODEL = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
+GROQ_MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
 
 PORTFOLIO = {
     "SHELL.AS": {"name": "Shell",        "parts": 645, "entry": 39.48, "stop": 37.50, "target": 47.00, "currency": "EUR"},
@@ -94,7 +94,8 @@ def analyze_with_groq(prompt):
         body = {
             "model": GROQ_MODEL,
             "messages": [{"role": "user", "content": prompt}],
-            "max_tokens": 600
+            # marge pour les modèles qui « réfléchissent » avant de répondre (gpt-oss, qwen3)
+            "max_tokens": 2000
         }
         r = requests.post(url, headers=headers, json=body, timeout=30)
         data = r.json()
@@ -103,7 +104,14 @@ def analyze_with_groq(prompt):
             if "does not exist" in error_msg or "model" in str((data.get("error") or {}).get("code") or ""):
                 error_msg += " -> changez la variable GROQ_MODEL dans Railway (modele actuel : {})".format(GROQ_MODEL)
             return "Erreur Groq API: {}".format(error_msg)
-        return data["choices"][0]["message"]["content"]
+        content = data["choices"][0]["message"].get("content") or ""
+        # certains modèles renvoient leur réflexion entre balises <think> : on ne garde que la réponse
+        if "</think>" in content:
+            content = content.split("</think>")[-1]
+        content = content.strip()
+        if not content:
+            return "Reponse IA vide (modele {}) : essayez un autre modele via GROQ_MODEL".format(GROQ_MODEL)
+        return content
     except Exception as e:
         return "Erreur Groq: {}".format(str(e))
 
