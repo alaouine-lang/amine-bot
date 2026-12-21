@@ -57,6 +57,26 @@ Les agents n'influencent PAS les ordres : leurs avis sont journalisés dans `dat
   (pas de clé API ici) → première vérification à faire sur le PC avec `ai-test`.
 - Coût estimé : actualités ≈ 0,01 $/jour, macro ≈ 0,1-0,3 $/semaine, comité ≈ 0,3-1 $/mois → bien sous 150 $.
 - [ ] Sur le PC : ANTHROPIC_API_KEY dans .env, `python -m swing ai-test`, puis AI_ENABLED=1
+
+#### Compléments du 21/12/2026
+- **Kalshi** (`swing/ai/kalshi.py`) : probabilités publiques (sans clé) — décision de la Fed, date de la
+  prochaine baisse, nombre de baisses, inflation, emplois, chômage, récession. Instantané chaque soir
+  (`data/ai/kalshi.csv`), changements ≥ 15 points signalés comme signal faible, transmis à l'agent Macro.
+  Au 21/12 : hausse de 25 pb en janvier 2027 à 84 %, inflation de décembre attendue vers 3,2-3,3 %.
+- **FRED** (`swing/ai/fred.py`) : taux Fed, 2 et 10 ans, courbe, chômage, inflation 12 mois, inscriptions
+  au chômage, écart de crédit, règle de Sahm. Sans clé (CSV public) ou avec `FRED_API_KEY`.
+  ⚠️ Le site FRED coupe la connexion depuis la session cloud : testé sur exemples, à vérifier depuis le PC.
+- **Bilan des agents** (`swing/ai/evaluation.py`, `python -m swing ai-report`) : performance après chaque
+  avis vs SPY, par décision du comité et par sentiment ; pas de conclusion sous 20 observations.
+
+### Poche Peter Lynch (construite le 21/12/2026, backtest en attente)
+- `swing/lynch.py` + `python -m swing lynch` : comptes officiels SEC (companyfacts), point-in-time
+  (date de publication), croissance du BPA sur 2 ans dans un même 10-K, PEG < 1, dette/FP < 1,
+  stocks vs ventes, 10 lignes (2 par secteur max), trimestriel ; PER corrigé des divisions d'actions.
+- Décision : en **observation, portefeuille fictif séparé** (ne perturbe pas le test en cours).
+- 8 tests sur comptes fictifs (révisions, divisions, dette, stocks, pertes).
+- [ ] Identité SEC à fournir (`SEC_USER_AGENT=Nom e-mail`) → lancer le backtest
+- [ ] Puis : portefeuille fictif Lynch dans `python -m swing live`
 ### Phase 3 : paper trading + journal de performance — à faire
 ### Phase 4 : passage en réel (si les mesures sont bonnes) — à faire
 

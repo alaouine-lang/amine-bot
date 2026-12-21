@@ -242,6 +242,46 @@ def cmd_ai_report(args) -> None:
     print(f"📄 Bilan enregistré : {path}")
 
 
+def cmd_lynch(args) -> None:
+    """Backtest de la poche Peter Lynch (comptes SEC), seule et combinée à la stratégie actuelle."""
+    from .backtest import compute_metrics
+    from .lynch import load_facts, load_raw_close, load_splits, lynch_weights, quarter_ends, stock_universe
+    from .portfolio import CostConfig, RotationConfig, blend, build_panel, run_rotation, simulate
+
+    data = _load(args)
+    tickers = [t for t in stock_universe() if t in data]
+    print(f"Comptes SEC de {len(tickers)} entreprises (première fois : quelques minutes)…")
+    facts, missing = load_facts(tickers, progress=lambda i, n: print(f"\r  {i}/{n}", end="", flush=True))
+    print(f"\n  {len(facts)} chargées" + (f", absentes : {', '.join(missing)}" if missing else ""))
+    raw = load_raw_close(sorted(facts))
+    splits = load_splits(sorted(facts))
+    open_, close = build_panel(data)
+    dates = [d for d in quarter_ends(close.loc[args.start:].index) if d in raw.index]
+    print(f"Sélection trimestrielle sur {len(dates)} trimestres…")
+    w = lynch_weights(dates, facts, raw, splits, close.columns)
+    costs = CostConfig(initial_capital=50_000)
+    eq, _, turnover = simulate(open_, close, w, costs, start=args.start)
+    spy = close["SPY"].reindex(eq.index).ffill()
+    spy = spy / spy.iloc[0] * costs.initial_capital
+
+    core = run_rotation(data, RotationConfig(risk_assets=["SPY"], top_k=1, market_filter=False), costs, start=args.start)
+    rot = run_rotation(data, RotationConfig(risk_assets=tickers, top_k=5, max_per_group=1, target_vol=0.18), costs, start=args.start)
+    current = blend({"c": (core.equity, 0.5), "r": (rot.equity, 0.5)}, costs.initial_capital)
+    three = blend({"c": (core.equity, 0.4), "r": (rot.equity, 0.3), "l": (eq, 0.3)}, costs.initial_capital)
+
+    cols = {}
+    for name, curve in [("Lynch seule", eq), ("Stratégie actuelle", current), ("40/30/30 avec Lynch", three), ("SPY", spy)]:
+        cols[name + " (ent.)"] = compute_metrics(curve, [], end="2020-12-31")
+        cols[name + " (test)"] = compute_metrics(curve, [], start="2021-01-01")
+    _print_table(cols)
+    held = (w > 0).sum(axis=1)
+    print(f"\nNombre moyen de lignes Lynch : {held.mean():.1f} (min {held.min()}, max {held.max()}) ; rotation annuelle {turnover:.1f}")
+    last = w.iloc[-1]
+    print("Sélection actuelle :", ", ".join(t for t in last.index if last[t] > 0) or "aucune (cash)")
+    print("\nRéserves : univers des grandes entreprises ACTUELLES (biais du survivant) ; "
+          "Lynch visait plutôt des entreprises moyennes et peu suivies.")
+
+
 def cmd_screen(args) -> None:
     data = _load(args)
     strategy = get_strategy(args.strategy)
@@ -327,6 +367,11 @@ def main(argv=None) -> None:
     p = sub.add_parser("ai-report", help="Bilan : les avis des agents IA ont-ils eu de la valeur ?")
     common(p)
     p.set_defaults(func=cmd_ai_report)
+
+    p = sub.add_parser("lynch", help="Backtest de la poche Peter Lynch (comptes officiels SEC)")
+    common(p)
+    p.add_argument("--start", default="2012-01-01")
+    p.set_defaults(func=cmd_lynch)
 
     p = sub.add_parser("telegram-test", help="Vérifier le token et le chat ID Telegram (sans les afficher)")
     p.set_defaults(func=cmd_telegram_test)
