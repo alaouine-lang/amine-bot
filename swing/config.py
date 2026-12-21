@@ -70,7 +70,7 @@ def diagnose(path: Path = ENV_FILE) -> str:
         return f"Fichier introuvable : {path}"
     values = parse_env(_read_text(path))
     lines = [f"Fichier : {path}", f"Variables reconnues : {', '.join(values) or 'AUCUNE'}"]
-    for key in ("TELEGRAM_TOKEN", "CHAT_ID"):
+    for key in ("TELEGRAM_TOKEN", "CHAT_ID", "ANTHROPIC_API_KEY", "SEC_USER_AGENT", "AI_ENABLED", "AI_MONTHLY_BUDGET"):
         v = values.get(key)
         if v is None:
             lines.append(f"  {key} : absent du fichier")
@@ -84,6 +84,16 @@ def diagnose(path: Path = ENV_FILE) -> str:
     tok = values.get("TELEGRAM_TOKEN")
     if tok and not re.fullmatch(r"\d{5,}:[A-Za-z0-9_-]{30,}", tok):
         lines.append("  TELEGRAM_TOKEN : format inattendu (attendu : chiffres, deux-points, puis lettres/chiffres)")
+    ak = values.get("ANTHROPIC_API_KEY")
+    if ak:
+        # le début de la clé n'est pas secret : il indique son type
+        kind = ak[:10]
+        lines.append(f"  ANTHROPIC_API_KEY : commence par « {kind}… »")
+        if not ak.startswith("sk-ant-api"):
+            lines.append("  ANTHROPIC_API_KEY : ce n'est PAS une clé API classique (attendu : « sk-ant-api… »). "
+                         "Créez-en une dans console.anthropic.com → API Keys → Create Key")
+        elif len(ak) < 90:
+            lines.append("  ANTHROPIC_API_KEY : clé anormalement courte → probablement coupée au copier-coller")
     chat = values.get("CHAT_ID")
     if chat and not re.fullmatch(r"-?\d+", chat):
         lines.append("  CHAT_ID : format inattendu (attendu : uniquement des chiffres)")
