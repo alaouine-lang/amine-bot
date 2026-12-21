@@ -75,7 +75,10 @@ Les agents n'influencent PAS les ordres : leurs avis sont journalisés dans `dat
   stocks vs ventes, 10 lignes (2 par secteur max), trimestriel ; PER corrigé des divisions d'actions.
 - Décision : en **observation, portefeuille fictif séparé** (ne perturbe pas le test en cours).
 - 8 tests sur comptes fictifs (révisions, divisions, dette, stocks, pertes).
-- [ ] Identité SEC à fournir (`SEC_USER_AGENT=Nom e-mail`) → lancer le backtest
+- [x] Identité SEC dans le `.env` du PC ; backtest lancé le 21/12 → `research/2026-12-21_lynch.md`
+      Lynch seule : test 6,3 %/an, Sharpe 0,54 (SPY 13,7 %, 0,84) → critères NON remplis.
+      40/30/30 avec Lynch : test 11,4 %, Sharpe 0,96, perte max -18,9 % (actuelle : 13,6 %, 0,92, -19,4 %).
+      → pas d'intégration ; observation seulement.
 - [ ] Puis : portefeuille fictif Lynch dans `python -m swing live`
 ### Phase 3 : paper trading + journal de performance — à faire
 ### Phase 4 : passage en réel (si les mesures sont bonnes) — à faire
