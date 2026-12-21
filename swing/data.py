@@ -74,6 +74,9 @@ def download(tickers: list[str], start: str = DEFAULT_START, chunk_size: int = 4
     """Télécharge les cours journaliers et les enregistre dans le cache."""
     import yfinance as yf  # import tardif : les tests n'en ont pas besoin
 
+    # yfinance affiche « possibly delisted » à chaque échec passager (limite de Yahoo, coupure réseau) :
+    # on masque ces messages trompeurs, les actions réellement manquantes sont résumées à la fin.
+    logging.getLogger("yfinance").setLevel(logging.CRITICAL)
     result: dict[str, pd.DataFrame] = {}
     for i in range(0, len(tickers), chunk_size):
         chunk = tickers[i : i + chunk_size]
