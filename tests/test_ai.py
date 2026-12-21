@@ -261,3 +261,49 @@ def test_fred_falls_back_to_cache(ai_env):
         raise ConnectionError("FRED indisponible")
     data2, err2 = load_all(down)
     assert "UNRATE" in data2 and len(err2) == len(data2)
+
+
+# ---------- Bilan des agents ----------
+
+def _prices_for_eval():
+    idx = pd.bdate_range("2026-01-01", periods=80)
+    def df(daily):
+        c = 100 * np.cumprod(np.full(80, 1 + daily))
+        return pd.DataFrame({"Open": c, "High": c, "Low": c, "Close": c, "Volume": 1.0}, index=idx)
+    return idx, {"SPY": df(0.0), "GOOD": df(0.004), "BAD": df(-0.004)}
+
+
+def test_forward_return_starts_at_next_open():
+    from swing.ai.evaluation import forward_return
+    idx, p = _prices_for_eval()
+    ret, start, end = forward_return(p["GOOD"], idx[10], days=5)
+    assert start == idx[11] and end == idx[15]
+    assert ret == pytest.approx(p["GOOD"]["Close"].iloc[15] / p["GOOD"]["Open"].iloc[11] - 1)
+    assert forward_return(p["GOOD"], idx[78], days=5) is None  # pas assez de recul
+
+
+def test_committee_evaluation_detects_useful_vetos():
+    from swing.ai.evaluation import evaluate_committee, report
+    idx, p = _prices_for_eval()
+    c = pd.DataFrame([
+        {"date_signal": idx[5].date().isoformat(), "ticker": "GOOD", "decision": "confirmer", "poids": 0.1},
+        {"date_signal": idx[5].date().isoformat(), "ticker": "BAD", "decision": "veto_suggere", "poids": 0.1},
+        {"date_signal": idx[30].date().isoformat(), "ticker": "GOOD", "decision": "confirmer", "poids": 0.1},
+    ])
+    ev = evaluate_committee(c, p)
+    assert ev["par_decision"]["veto_suggere"]["vs_spy_moyen"] < 0 < ev["par_decision"]["confirmer"]["vs_spy_moyen"]
+    assert ev["impact_vetos"] > 0  # éviter BAD aurait rapporté
+    assert "trop peu pour conclure" in report(ev, {"n": 0})
+
+
+def test_news_evaluation_correlation():
+    from swing.ai.evaluation import evaluate_news
+    idx, p = _prices_for_eval()
+    rows = []
+    for i in range(0, 40, 2):
+        rows.append({"date": idx[i].date().isoformat(), "ticker": "GOOD", "sentiment": "positif", "risque_majeur": False})
+        rows.append({"date": idx[i].date().isoformat(), "ticker": "BAD", "sentiment": "negatif", "risque_majeur": True})
+    ev = evaluate_news(pd.DataFrame(rows), p)
+    h5 = ev["horizons"][5]
+    assert h5["correlation"] > 0.8  # 2 niveaux de sentiment seulement : le maximum théorique est ~0,89
+    assert h5["risque_vs_spy"] < 0 < h5["autres_vs_spy"]

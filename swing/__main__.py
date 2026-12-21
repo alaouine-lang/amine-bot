@@ -233,6 +233,15 @@ def cmd_ai_test(args) -> None:
         print("Tout fonctionne : ajoutez AI_ENABLED=1 dans .env pour activer les agents chaque soir.")
 
 
+def cmd_ai_report(args) -> None:
+    from .ai.evaluation import run_report
+
+    data = _load(args)
+    text, path = run_report(data)
+    print(text)
+    print(f"📄 Bilan enregistré : {path}")
+
+
 def cmd_screen(args) -> None:
     data = _load(args)
     strategy = get_strategy(args.strategy)
@@ -314,6 +323,10 @@ def main(argv=None) -> None:
     p = sub.add_parser("ai-test", help="Vérifier la clé API Claude et les modèles (coût < 0,01 $)")
     p.add_argument("--with-opus", action="store_true", help="Tester aussi le modèle du comité (Opus)")
     p.set_defaults(func=cmd_ai_test)
+
+    p = sub.add_parser("ai-report", help="Bilan : les avis des agents IA ont-ils eu de la valeur ?")
+    common(p)
+    p.set_defaults(func=cmd_ai_report)
 
     p = sub.add_parser("telegram-test", help="Vérifier le token et le chat ID Telegram (sans les afficher)")
     p.set_defaults(func=cmd_telegram_test)
