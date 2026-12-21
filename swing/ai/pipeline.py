@@ -85,7 +85,8 @@ def _safe(label: str, fn, errors: list[str]):
 
 
 def run_ai(close: pd.DataFrame, day: pd.Timestamp, positions: dict, targets: dict | None,
-           signal: bool, llm: LLM | None = None) -> str:
+           signal: bool, llm: LLM | None = None, fetch=None) -> str:
+    """fetch : fonction de récupération des titres (remplaçable dans les tests)."""
     ok, why = enabled()
     if not ok:
         return ""
@@ -94,7 +95,8 @@ def run_ai(close: pd.DataFrame, day: pd.Timestamp, positions: dict, targets: dic
     lines = [f"<b>🤖 Agents IA</b> ({day.date()}) — mode observation, aucun effet sur les ordres"]
 
     tickers = watchlist(close, positions, targets)
-    news = _safe("Actualités", lambda: run_news(llm, tickers), errors) or []
+    fetch_kw = {"fetch": fetch} if fetch else {}
+    news = _safe("Actualités", lambda: run_news(llm, tickers, **fetch_kw), errors) or []
     failed = [r for r in news if "erreur" in r]
     news = [r for r in news if "erreur" not in r]
     flagged = [r for r in news if r.get("risque_majeur")]
@@ -116,7 +118,7 @@ def run_ai(close: pd.DataFrame, day: pd.Timestamp, positions: dict, targets: dic
 
     macro_exists = (ai_dir() / "macro.csv").exists()
     if day.weekday() == 4 or not macro_exists:
-        m = _safe("Macro", lambda: run_macro(llm, close, alerts), errors)
+        m = _safe("Macro", lambda: run_macro(llm, close, alerts, **fetch_kw), errors)
         if m:
             lines.append(f"\n<b>Macro</b> : régime « {m['regime']} » (confiance {m['confiance']})\n{e(m['resume'])}")
             if m["risques"]:

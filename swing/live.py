@@ -125,9 +125,9 @@ def execute_pending(state: PaperState, open_: pd.DataFrame, day: pd.Timestamp) -
         if want == 0:
             state.positions.pop(t, None)
         else:
-            state.positions[t] = want
+            state.positions[t] = int(want)
         trades.append({"date": day.date().isoformat(), "ticker": t, "action": "ACHAT" if delta > 0 else "VENTE",
-                       "quantite": abs(delta), "prix": round(fill, 4), "montant": round(abs(delta) * fill, 2)})
+                       "quantite": int(abs(delta)), "prix": round(fill, 4), "montant": round(abs(delta) * fill, 2)})
     state.pending = None
     _append_csv(paper_dir() / "trades.csv", trades)
     return trades

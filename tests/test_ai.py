@@ -134,17 +134,24 @@ def test_pipeline_end_to_end_escapes_html(ai_env):
     idx = pd.bdate_range("2025-01-01", periods=300)
     rng = np.random.default_rng(0)
     close = pd.DataFrame({t: 100 * np.exp(np.cumsum(rng.normal(0.001, 0.01, 300))) for t in ["SPY", "AAPL", "MSFT", "XLK", "XLU"]}, index=idx)
-    import swing.ai.news as news_mod
-    orig = news_mod.fetch_headlines
-    news_mod.fetch_headlines = fake_fetch
-    try:
-        pipeline.run_news.__globals__["run_news"]  # import présent
-        text = pipeline.run_ai(close, idx[-1], {"AAPL": 10}, {"AAPL": 0.2, "SPY": 0.5}, signal=True, llm=LLM(FakeClient(ANSWERS)))
-    finally:
-        news_mod.fetch_headlines = orig
+    text = pipeline.run_ai(close, idx[-1], {"AAPL": 10}, {"AAPL": 0.2, "SPY": 0.5}, signal=True,
+                           llm=LLM(FakeClient(ANSWERS)), fetch=fake_fetch)
     assert "Agents IA" in text and "Comité" in text and "Macro" in text
     assert "&lt;test&gt;" in text and "&amp;" in text  # texte des agents échappé pour Telegram
     assert "Coût IA ce mois" in text
+    assert "presse inaccessible" not in text  # les fausses actualités ont bien été utilisées
+
+
+def test_tests_make_no_network_calls(monkeypatch):
+    """Garde-fou : aucun test ne doit contacter internet."""
+    import requests
+
+    def boom(*a, **k):
+        raise AssertionError("appel réseau interdit dans les tests")
+
+    monkeypatch.setattr(requests, "get", boom)
+    monkeypatch.setattr(requests, "post", boom)
+    test_parse_rss_reads_title_source_date()
 
 
 def test_pipeline_disabled_without_flag(monkeypatch):
